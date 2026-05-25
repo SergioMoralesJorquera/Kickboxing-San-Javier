@@ -1,0 +1,37 @@
+<svg width="512" height="512" viewBox="0 0 512 512" fill="none" xmlns="http://www.w3.org/2000/svg">
+  <defs>
+    <path id="topText" d="M75 258a181 181 0 0 1 362 0" />
+    <path id="bottomText" d="M437 254a181 181 0 0 1-362 0" />
+  </defs>
+
+  <rect width="512" height="512" fill="#000000"/>
+  <circle cx="256" cy="256" r="244" fill="#080808" stroke="#f5b900" stroke-width="13"/>
+  <circle cx="256" cy="256" r="214" fill="#080808" stroke="#f5b900" stroke-width="6"/>
+  <circle cx="256" cy="256" r="149" fill="#f5b900"/>
+
+  <text font-family="Impact, Arial Black, sans-serif" font-size="58" font-weight="900" letter-spacing="3" fill="#ffffff">
+    <textPath href="#topText" startOffset="50%" text-anchor="middle">KICKBOXING</textPath>
+  </text>
+  <text font-family="Impact, Arial Black, sans-serif" font-size="64" font-weight="900" letter-spacing="3" fill="#ffffff">
+    <textPath href="#bottomText" startOffset="50%" text-anchor="middle">SAN JAVIER</textPath>
+  </text>
+
+  <circle cx="66" cy="256" r="19" fill="#f5b900"/>
+  <circle cx="446" cy="256" r="19" fill="#f5b900"/>
+
+  <g transform="translate(120 118)">
+    <path d="M88 112C103 55 166 24 219 47C263 66 285 112 276 157C267 204 226 241 173 242C115 243 73 198 88 112Z" fill="#050505"/>
+    <path d="M119 102C134 69 174 51 210 66C193 69 175 77 162 91C151 103 135 111 119 102Z" fill="#f5b900"/>
+    <path d="M122 127C148 142 174 140 198 117C222 95 253 111 262 148C240 132 217 136 199 158C171 193 128 173 122 127Z" fill="#f5b900"/>
+    <path d="M95 154C115 166 134 169 153 162C143 186 111 184 95 154Z" fill="#f5b900"/>
+    <path d="M170 173C194 180 220 173 240 157C234 191 194 209 170 173Z" fill="#f5b900"/>
+    <path d="M105 84C117 48 157 22 207 25C177 39 150 67 139 101L105 84Z" fill="#050505"/>
+    <path d="M212 71C239 89 253 115 252 145C231 111 206 101 177 111C185 94 196 81 212 71Z" fill="#050505"/>
+    <path d="M116 142L151 150L125 164L116 142Z" fill="#050505"/>
+    <path d="M191 149L235 136L210 164L191 149Z" fill="#050505"/>
+    <path d="M142 189C163 207 200 205 224 181C217 224 158 230 142 189Z" fill="#050505"/>
+    <path d="M160 195L173 235L185 200L197 236L207 192C190 204 174 205 160 195Z" fill="#f5b900"/>
+    <path d="M73 123C57 146 49 177 58 207C69 241 99 266 135 274C97 276 55 255 39 214C23 173 37 132 73 123Z" fill="#050505"/>
+    <path d="M255 96C292 109 314 145 306 186C298 226 263 255 222 259C264 237 284 200 274 160C269 135 262 116 255 96Z" fill="#050505"/>
+  </g>
+</svg>
