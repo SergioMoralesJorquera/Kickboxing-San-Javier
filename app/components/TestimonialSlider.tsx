@@ -1,69 +1,71 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import Image from "next/image";
+import { useId, useState } from "react";
+import Icon from "./Icon";
+import styles from "./TestimonialSlider.module.css";
 
 type Testimonial = {
   name: string;
   text: string;
   stars?: number;
+  photoUrl?: string;
 };
 
-const fallbackTestimonials: Testimonial[] = [
-  { name: "Carla G.", text: "Llegue sin experiencia y hoy me siento mas fuerte, segura y con mucha mas confianza." },
-  { name: "Martin P.", text: "El ambiente es increible, los entrenadores te motivan a dar siempre lo mejor." },
-  { name: "Julieta R.", text: "Kickboxing San Javier cambio mi rutina, mi cuerpo y mi mentalidad." },
-  { name: "Diego S.", text: "Excelentes clases, dinamicas y desafiantes. No lo cambio por nada." },
-];
-
-function rotate(testimonials: Testimonial[], startIndex: number) {
-  return testimonials.map((_, offset) => testimonials[(startIndex + offset) % testimonials.length]);
-}
-
-export default function TestimonialSlider({ items = fallbackTestimonials }: { items?: Testimonial[] }) {
+export default function TestimonialSlider({ items = [] }: { items?: Testimonial[] }) {
   const [activeIndex, setActiveIndex] = useState(0);
-  const testimonials = items.length > 0 ? items : fallbackTestimonials;
+  const slideId = useId();
+  const testimonials = items.filter((item) => item.name.trim() && item.text.trim());
 
-  useEffect(() => {
-    const timer = window.setInterval(() => {
-      setActiveIndex((current) => (current + 1) % testimonials.length);
-    }, 3500);
+  if (!testimonials.length) return null;
 
-    return () => window.clearInterval(timer);
-  }, [testimonials.length]);
+  const selectedIndex = activeIndex % testimonials.length;
+  const testimonial = testimonials[selectedIndex];
+  const { name, text, stars, photoUrl } = testimonial;
+  const multiple = testimonials.length > 1;
+
+  function move(direction: -1 | 1) {
+    setActiveIndex((current) => (current + direction + testimonials.length) % testimonials.length);
+  }
 
   return (
-    <div>
-      <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-4">
-        {rotate(testimonials, activeIndex).map((item, index) => (
-          <article
-            key={`${item.name}-${activeIndex}`}
-            className={`premium-card border p-5 transition duration-500 hover:-translate-y-1 ${
-              index === 0
-                ? "border-yellow-400 shadow-[0_0_24px_rgba(255,196,0,0.18)]"
-                : "border-yellow-500/35"
-            }`}
-          >
-            <p className="text-3xl font-black text-yellow-400">"</p>
-            <p className="text-sm italic leading-6 text-zinc-200">{item.text}</p>
-            <p className="mt-4 text-xs font-black uppercase text-white">{item.name}</p>
-            <p className="mt-1 text-yellow-400">{"*".repeat(item.stars ?? 5)}</p>
-          </article>
-        ))}
-      </div>
+    <div className={styles.slider} role="region" aria-label="Experiencias de nuestros alumnos">
+      <figure id={slideId} className="testimonial-card" aria-live="polite" aria-atomic="true">
+        <blockquote key={selectedIndex} className={`testimonial-text ${styles.quote}`}>
+          {multiple && <span className="sr-only">Testimonio {selectedIndex + 1} de {testimonials.length}. </span>}
+          <p>{text}</p>
+        </blockquote>
+        <figcaption className={`testimonial-author ${styles.author}`}>
+          {photoUrl && <Image className={styles.portrait} src={photoUrl} alt="" width={56} height={56} unoptimized />}
+          <div>
+            <p className={styles.name}>{name}</p>
+            {typeof stars === "number" && Number.isInteger(stars) && stars >= 1 && stars <= 5 && (
+              <span className={styles.stars} role="img" aria-label={`${stars} de 5 estrellas`}>{"★".repeat(stars)}</span>
+            )}
+          </div>
+        </figcaption>
+      </figure>
 
-      <div className="mt-4 flex justify-center gap-2">
-        {testimonials.map((item, index) => (
-          <button
-            key={item.name}
-            type="button"
-            aria-label={`Ver testimonio ${index + 1}`}
-            onClick={() => setActiveIndex(index)}
-            className={`h-2.5 transition ${
-              index === activeIndex ? "w-10 bg-yellow-400" : "w-2.5 bg-zinc-700 hover:bg-yellow-500/70"
-            }`}
-          />
-        ))}
-      </div>
+      {multiple && (
+        <div
+          className={`testimonial-controls ${styles.navigation}`}
+          role="group"
+          aria-label="Recorrer testimonios"
+          onKeyDown={(event) => {
+            if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+            event.preventDefault();
+            move(event.key === "ArrowLeft" ? -1 : 1);
+          }}
+        >
+          <button type="button" className="icon-button" aria-label="Testimonio anterior" aria-controls={slideId} onClick={() => move(-1)}>
+            <Icon name="arrow" className={styles.previous} />
+          </button>
+          <span aria-hidden="true">{selectedIndex + 1} / {testimonials.length}</span>
+          <button type="button" className="icon-button" aria-label="Testimonio siguiente" aria-controls={slideId} onClick={() => move(1)}>
+            <Icon name="arrow" />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

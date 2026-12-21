@@ -1,3 +1,13 @@
+# Kickboxing San Javier
+
+La [web del club](https://sergiomoralesjorquera.github.io/Kickboxing-San-Javier/) se publica desde `main`. Al subir cambios, [GitHub Actions](https://github.com/SergioMoralesJorquera/Kickboxing-San-Javier/actions/workflows/pages.yml) compila la web y publica el contenido estático de `out/`.
+
+Para trabajar en local ejecuta `npm ci` y luego `npm run dev`. La web se abre en [localhost:3000](http://localhost:3000) y el panel de Sanity en [localhost:3000/studio](http://localhost:3000/studio).
+
+GitHub Pages usa los datos de Sanity disponibles al compilar. Para actualizar solo el contenido, abre **Actions → Publicar en GitHub Pages → Run workflow** y elige `main`. El flujo excluye el panel de Sanity y configura el prefijo de las rutas públicas mediante `NEXT_PUBLIC_BASE_PATH`.
+
+---
+
 This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
 
 ## Getting Started

@@ -1,0 +1,56 @@
+.slider {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.quote {
+  padding-left: clamp(14px, 2vw, 24px);
+  border-left: 3px solid var(--kb-yellow);
+  white-space: pre-line;
+  text-wrap: pretty;
+}
+
+.slider .author {
+  align-items: center;
+  gap: 14px;
+}
+
+.portrait {
+  flex: none;
+  width: 56px;
+  height: 56px;
+  object-fit: cover;
+  border-radius: 50%;
+}
+
+.name {
+  font-size: 1rem;
+  line-height: 1.4;
+  font-weight: 700;
+  color: var(--kb-white);
+}
+
+.stars {
+  letter-spacing: .13em;
+}
+
+.slider .navigation {
+  border-top: 1px solid var(--kb-line);
+  padding-top: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.previous {
+  transform: rotate(180deg);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .quote {
+    animation: reveal 240ms var(--kb-ease-out);
+  }
+
+  @keyframes reveal {
+    from { opacity: .6; transform: translateY(4px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
