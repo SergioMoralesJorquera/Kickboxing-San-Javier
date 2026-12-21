@@ -1,0 +1,2 @@
+/* Keep Tailwind's generated styles separate from the site's live CSS. */
+@import "tailwindcss";

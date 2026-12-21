@@ -1,13 +1,11 @@
 import { groq } from "next-sanity";
 
 export const homePageQuery = groq`*[_type == "homePage"][0]{
-  eyebrow,
-  title,
-  highlight,
   subtitle,
-  primaryButton,
-  secondaryButton,
-  heroImage
+  firstClassVisit{ schedule, price, equipment },
+  firstClassFaqs[]{ _key, question, answer },
+  "trainingVideoUrl": trainingVideo.asset->url,
+  "trainingCaptionsUrl": trainingCaptions.asset->url
 }`;
 
 export const classesQuery = groq`*[_type == "classItem"] | order(order asc){
@@ -41,7 +39,8 @@ export const galleryQuery = groq`*[_type == "galleryImage"] | order(order asc){
 export const testimonialsQuery = groq`*[_type == "testimonial"] | order(order asc){
   name,
   text,
-  stars
+  stars,
+  "image": select(image.authorized == true => image)
 }`;
 
 export const settingsQuery = groq`*[_type == "siteSettings"][0]{

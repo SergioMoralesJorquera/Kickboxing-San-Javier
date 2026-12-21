@@ -1,113 +1,282 @@
 "use client";
 
-import { useState } from "react";
+import Image from "next/image";
+import { useEffect, useRef, useState, type PointerEvent } from "react";
+import Icon from "./Icon";
+import styles from "./GalleryCarousel.module.css";
 
 type GalleryImage = {
   title: string;
+  caption?: string;
   imageUrl?: string;
   position?: string;
 };
 
-const fallbackImages: GalleryImage[] = [
-  { title: "Entrenamiento tecnico", position: "20% 77%" },
-  { title: "Sparring controlado", position: "34% 77%" },
-  { title: "Equipo San Javier", position: "48% 77%" },
-  { title: "Clase grupal", position: "62% 77%" },
-  { title: "Trabajo en parejas", position: "76% 77%" },
-];
+type PhotoDirection = -1 | 1;
 
-export default function GalleryCarousel({ images = fallbackImages }: { images?: GalleryImage[] }) {
-  const [activeIndex, setActiveIndex] = useState(0);
-  const [previewIndex, setPreviewIndex] = useState<number | null>(null);
-  const galleryImages = images.length > 0 ? images : fallbackImages;
-  const visibleCount = Math.min(4, galleryImages.length);
-  const visibleImages = Array.from({ length: visibleCount }, (_, offset) => {
-    const imageIndex = (activeIndex + offset) % galleryImages.length;
-    return { ...galleryImages[imageIndex], imageIndex };
-  });
+const minimumSwipeDistance = 48;
+const horizontalSwipeRatio = 1.5;
 
-  const move = (direction: number) => {
-    setActiveIndex((current) => (current + direction + galleryImages.length) % galleryImages.length);
-  };
+function frameNumber(index: number) {
+  return String(index + 1).padStart(2, "0");
+}
 
-  const preview = previewIndex === null ? null : galleryImages[previewIndex];
+function isImageUrl(value?: string): value is string {
+  if (!value?.trim()) return false;
+  if (value.startsWith("/") && !value.startsWith("//")) return true;
+
+  try {
+    const url = new URL(value);
+    return url.protocol === "https:" || url.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+function isOutsideDialog(dialog: HTMLDialogElement, { clientX, clientY }: { clientX: number; clientY: number }) {
+  const bounds = dialog.getBoundingClientRect();
+  return clientX < bounds.left || clientX > bounds.right || clientY < bounds.top || clientY > bounds.bottom;
+}
+
+export default function GalleryCarousel({ images = [] }: { images?: GalleryImage[] }) {
+  const [selection, setSelection] = useState<{ index: number; direction: PhotoDirection | null }>({ index: 0, direction: null });
+  const [expanded, setExpanded] = useState(false);
+  const [isPreviewOpen, setIsPreviewOpen] = useState(false);
+  const toggleRef = useRef<HTMLButtonElement>(null);
+  const dialogRef = useRef<HTMLDialogElement>(null);
+  const openerRef = useRef<HTMLButtonElement | null>(null);
+  const swipeRef = useRef<{ pointerId: number; x: number; y: number } | null>(null);
+  const backdropPressRef = useRef(false);
+  const galleryImages = images
+    .filter((item): item is GalleryImage & { imageUrl: string } => isImageUrl(item.imageUrl))
+    .map((item) => ({ ...item, imageUrl: item.imageUrl.trim(), title: item.title.trim() || "Foto de la escuela" }));
+
+  useEffect(() => {
+    if (!isPreviewOpen) return;
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    return () => {
+      document.body.style.overflow = previousOverflow;
+    };
+  }, [isPreviewOpen]);
+
+  if (galleryImages.length === 0) {
+    return <div className="content-pending">Las fotos de nuestra escuela estarán aquí.</div>;
+  }
+
+  const selectedIndex = selection.index % galleryImages.length;
+  const preview = galleryImages[selectedIndex];
+  const coverCount = 4;
+  const cover = galleryImages.slice(0, coverCount);
+
+  function photoCard(photo: typeof preview, index: number) {
+    const wideOnMobile = index === galleryImages.length - 1 && (galleryImages.length - coverCount) % 2 === 1;
+    const size = index >= coverCount
+      ? `(max-width: 760px) ${wideOnMobile ? 100 : 50}vw, (max-width: 1099px) 33vw, (max-width: 1392px) 20vw, 256px`
+      : index === 0
+        ? "(max-width: 760px) 100vw, (max-width: 1392px) 45vw, 570px"
+        : "(max-width: 760px) 55vw, (max-width: 1392px) 33vw, 425px";
+
+    return (
+      <button
+        key={`${photo.imageUrl}-${index}`}
+        type="button"
+        className={styles.card}
+        aria-label={`Ampliar foto: ${photo.caption || photo.title}`}
+        aria-haspopup="dialog"
+        onClick={(event) => openPreview(index, event.currentTarget)}
+      >
+        <Image
+          src={photo.imageUrl}
+          alt=""
+          fill
+          unoptimized={!photo.imageUrl.startsWith("/")}
+          sizes={size}
+          style={{ objectFit: "cover", objectPosition: photo.position }}
+        />
+        <span className={styles.caption} aria-hidden="true">
+          <span className={styles.frame}>{frameNumber(index)}</span>
+          {index < coverCount && <span className={styles.title}>{photo.caption || photo.title}</span>}
+        </span>
+        <svg className={styles.enlarge} aria-hidden="true" width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.8">
+          <path d="M3 8V3h5m4 0h5v5m0 4v5h-5m-4 0H3v-5"/>
+        </svg>
+      </button>
+    );
+  }
+
+  function movePreview(direction: PhotoDirection) {
+    if (galleryImages.length < 2) return;
+    setSelection(({ index }) => ({
+      index: (index + direction + galleryImages.length) % galleryImages.length,
+      direction,
+    }));
+  }
+
+  function startSwipe(event: PointerEvent<HTMLDivElement>) {
+    if (event.pointerType !== "touch" || !event.isPrimary || galleryImages.length < 2) return;
+    swipeRef.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY };
+  }
+
+  function finishSwipe(event: PointerEvent<HTMLDivElement>) {
+    const start = swipeRef.current;
+    if (!start || start.pointerId !== event.pointerId) return;
+    swipeRef.current = null;
+
+    const horizontalDelta = event.clientX - start.x;
+    const horizontalDistance = Math.abs(horizontalDelta);
+    const verticalDistance = Math.abs(event.clientY - start.y);
+    if (horizontalDistance >= minimumSwipeDistance && horizontalDistance >= verticalDistance * horizontalSwipeRatio) {
+      movePreview(horizontalDelta < 0 ? 1 : -1);
+    }
+  }
+
+  function cancelSwipe(event: PointerEvent<HTMLDivElement>) {
+    if (swipeRef.current?.pointerId === event.pointerId) swipeRef.current = null;
+  }
+
+  function openPreview(index: number, opener: HTMLButtonElement) {
+    openerRef.current = opener;
+    setSelection({ index, direction: null });
+    const dialog = dialogRef.current;
+    if (dialog) {
+      dialog.showModal();
+      dialog.scrollTop = 0;
+    }
+    setIsPreviewOpen(true);
+  }
+
+  function restorePage() {
+    swipeRef.current = null;
+    backdropPressRef.current = false;
+    setIsPreviewOpen(false);
+    openerRef.current?.focus({ preventScroll: true });
+  }
 
   return (
-    <>
-      <div className="mt-8 grid grid-cols-[36px_1fr_36px] items-center gap-2 sm:grid-cols-[44px_1fr_44px] sm:gap-3">
-        <button
-          type="button"
-          aria-label="Imagen anterior"
-          onClick={() => move(-1)}
-          className="grid h-9 w-9 place-items-center border border-yellow-400 bg-black/50 text-lg font-black text-yellow-400 transition hover:-translate-y-0.5 hover:bg-yellow-400 hover:text-black sm:h-11 sm:w-11 sm:text-xl"
-        >
-          &lt;
-        </button>
-
-        <div className="grid min-w-0 grid-cols-1 gap-4 overflow-visible px-1 min-[520px]:grid-cols-2 sm:px-3 lg:grid-cols-4">
-          {visibleImages.map((image) => (
+    <div className={styles.region} role="region" aria-label="Galería de la escuela">
+      <div className={styles.grid} data-photo-count={cover.length}>
+        {cover.map(photoCard)}
+      </div>
+      {galleryImages.length > cover.length && (
+        <>
+          <div className={styles.galleryAction} data-hide-enrollment="">
             <button
-              key={`${image.title}-${image.imageIndex}`}
+              ref={toggleRef}
               type="button"
-              onClick={() => {
-                setActiveIndex(image.imageIndex);
-                setPreviewIndex(image.imageIndex);
-              }}
-              className={`group relative aspect-[16/13] min-w-0 overflow-hidden border bg-zinc-950 text-left transition duration-300 hover:-translate-y-1 hover:border-yellow-300 sm:skew-x-[-8deg] ${
-                image.imageIndex === activeIndex
-                  ? "border-2 border-yellow-300 shadow-[0_0_28px_rgba(255,196,0,0.42)]"
-                  : "border border-yellow-500/50"
-              }`}
+              className={`button button-outline ${styles.viewAll}`}
+              aria-controls="fotos-del-club"
+              aria-expanded={expanded}
+              onClick={() => setExpanded(!expanded)}
             >
-              <span
-                className="block h-full w-full scale-110 bg-[url('/fightlab-reference.png')] bg-cover transition duration-500 group-hover:scale-125 sm:skew-x-[8deg]"
-                style={{
-                  backgroundImage: image.imageUrl ? `url(${image.imageUrl})` : undefined,
-                  backgroundPosition: image.position,
+              {expanded ? "Ver menos fotos" : `Ver las ${galleryImages.length} fotos`}
+              <Icon name="arrow" />
+            </button>
+          </div>
+          <div id="fotos-del-club" hidden={!expanded}>
+            {expanded && (
+              <>
+                <div className={styles.album}>
+                  {galleryImages.slice(coverCount).map((photo, index) => photoCard(photo, index + coverCount))}
+                </div>
+                <div className={styles.galleryAction}>
+                  <button
+                    type="button" className={`button button-outline ${styles.viewAll}`}
+                    aria-controls="fotos-del-club" aria-expanded="true"
+                    onClick={() => {
+                      setExpanded(false);
+                      toggleRef.current?.focus({ preventScroll: true });
+                      toggleRef.current?.scrollIntoView({ block: "center" });
+                    }}
+                  >
+                    Cerrar galería <Icon name="arrow" />
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        </>
+      )}
+
+      <dialog
+        ref={dialogRef}
+        className={styles.dialog}
+        aria-label="Visor de fotos"
+        onCancel={(event) => {
+          event.preventDefault();
+          dialogRef.current?.close();
+        }}
+        onClose={restorePage}
+        onPointerDownCapture={(event) => {
+          const additionalTouch = event.pointerType === "touch" && !event.isPrimary;
+          if (additionalTouch) swipeRef.current = null;
+          backdropPressRef.current = !additionalTouch && event.target === event.currentTarget && isOutsideDialog(event.currentTarget, event);
+        }}
+        onClick={(event) => {
+          const startedOnBackdrop = backdropPressRef.current;
+          backdropPressRef.current = false;
+          if (startedOnBackdrop && event.target === event.currentTarget && isOutsideDialog(event.currentTarget, event)) {
+            dialogRef.current?.close();
+          }
+        }}
+        onKeyDown={(event) => {
+          if (event.key === "ArrowLeft") {
+            event.preventDefault();
+            movePreview(-1);
+          } else if (event.key === "ArrowRight") {
+            event.preventDefault();
+            movePreview(1);
+          }
+        }}
+      >
+        <div className={styles.viewerImage}>
+          <button type="button" className={`icon-button ${styles.control} ${styles.viewerClose}`} aria-label="Cerrar imagen" onClick={() => dialogRef.current?.close()}>
+            <Icon name="close" />
+          </button>
+          <div
+            className={styles.viewerPhoto}
+            onPointerDown={startSwipe}
+            onPointerUp={finishSwipe}
+            onPointerCancel={cancelSwipe}
+            onLostPointerCapture={cancelSwipe}
+          >
+            {isPreviewOpen && (
+              <Image
+                key={selectedIndex}
+                src={preview.imageUrl}
+                alt={preview.title}
+                fill
+                draggable={false}
+                unoptimized={!preview.imageUrl.startsWith("/")}
+                sizes="(max-width: 1170px) 94vw, 1100px"
+                style={{ objectFit: "contain" }}
+                onLoad={(event) => {
+                  if (selection.direction) event.currentTarget.dataset.direction = String(selection.direction);
                 }}
               />
-              {image.imageIndex === activeIndex && (
-                <span className="absolute bottom-0 left-0 h-1.5 w-full bg-yellow-400" />
-              )}
-            </button>
-          ))}
-        </div>
-
-        <button
-          type="button"
-          aria-label="Imagen siguiente"
-          onClick={() => move(1)}
-          className="grid h-9 w-9 place-items-center border border-yellow-400 bg-black/50 text-lg font-black text-yellow-400 transition hover:-translate-y-0.5 hover:bg-yellow-400 hover:text-black sm:h-11 sm:w-11 sm:text-xl"
-        >
-          &gt;
-        </button>
-      </div>
-
-      {preview && (
-        <div
-          className="fixed inset-0 z-[100] grid place-items-center bg-black/85 p-3 backdrop-blur-sm sm:p-5"
-          onClick={() => setPreviewIndex(null)}
-        >
-          <div className="relative w-full max-w-4xl border border-yellow-400 bg-black p-2 sm:p-3" onClick={(event) => event.stopPropagation()}>
-            <button
-              type="button"
-              aria-label="Cerrar imagen"
-              onClick={() => setPreviewIndex(null)}
-              className="absolute right-3 top-3 z-10 grid h-10 w-10 place-items-center bg-yellow-400 text-xl font-black text-black"
-            >
-              x
-            </button>
-            <div
-              className="h-[62vh] max-h-[620px] min-h-[260px] bg-[url('/fightlab-reference.png')] bg-cover sm:h-[70vh] sm:min-h-[320px]"
-              style={{
-                backgroundImage: preview.imageUrl ? `url(${preview.imageUrl})` : undefined,
-                backgroundPosition: preview.position,
-              }}
-            />
-            <p className="font-fight mt-3 text-sm uppercase tracking-wide text-yellow-400">{preview.title}</p>
+            )}
           </div>
         </div>
-      )}
-    </>
+        {galleryImages.length > 1 && (
+          <div className={styles.viewerControls}>
+            <button type="button" className={`icon-button ${styles.control}`} aria-label="Foto anterior" onClick={() => movePreview(-1)}>
+              <Icon name="arrow" className={styles.previous} />
+            </button>
+            <div role="status" aria-atomic="true">
+              <strong>{preview.caption || preview.title}</strong>
+              <span>Foto {frameNumber(selectedIndex)} de {galleryImages.length}</span>
+            </div>
+            <button type="button" className={`icon-button ${styles.control}`} aria-label="Foto siguiente" onClick={() => movePreview(1)}>
+              <Icon name="arrow" />
+            </button>
+            <span
+              className={styles.progress}
+              aria-hidden="true"
+              style={{ transform: `scaleX(${(selectedIndex + 1) / galleryImages.length})` }}
+            />
+          </div>
+        )}
+      </dialog>
+    </div>
   );
 }
